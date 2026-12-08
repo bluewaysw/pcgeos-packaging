@@ -377,8 +377,8 @@ add_basebox_version() {
 
     [[ "${#version_files[@]}" -eq 1 && -f "${version_files[0]}" ]] \
         || die 'Expected one FreeGEOS SETUP/ACTIVATE/VERSION.TXT; rebuild the GEOS archive.'
-    #[[ "$DETECTED_BASEBOX_BUILD_NAME" =~  ^(BLD)?([0-9]+((BETA|RC)[0-9]+)?)$ ]] \
-    #    || die "Invalid Basebox build folder: $DETECTED_BASEBOX_BUILD_NAME"
+    [[ "$DETECTED_BASEBOX_BUILD_NAME" =~  ^(BLD)?([0-9]+((BETA|RC)[0-9]+)?)$ ]] \
+        || die "Invalid Basebox build folder: $DETECTED_BASEBOX_BUILD_NAME"
 
     printf 'Basebox Build %s\r\n' "${BASH_REMATCH[1]}" >> "${version_files[0]}"
 }
