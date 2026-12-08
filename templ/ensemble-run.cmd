@@ -13,7 +13,7 @@ if /I "%ARCH%"=="ARM64" set "BASEBOX_BIN_DIR=binnt64"
 
 for %%I in ("%SCRIPT_DIR%..") do set "ENSEMBLE_DIR=%%~fI"
 for %%I in ("%ENSEMBLE_DIR%") do set "LAUNCH_DIR_NAME=%%~nxI"
-set "BASEBOX_EXEC=%ENSEMBLE_DIR%\BASEBOX\%BASEBOX_BUILD%\%BASEBOX_BIN_DIR%\{{WINDOWS_BASEBOX_EXE}}"
+set "BASEBOX_EXEC=%ENSEMBLE_DIR%\BASEBOX\%BASEBOX_BUILD%\%BASEBOX_BIN_DIR%\geosrun.exe"
 set "BASE_CONFIG_FILE=%ENSEMBLE_DIR%\basebox.conf"
 set "LAUNCH_TEMPLATE_CONFIG_FILE=%ENSEMBLE_DIR%\BASEBOX\basebox.launch.templ.conf"
 set "LAUNCH_CONFIG_FILE=%ENSEMBLE_DIR%\BASEBOX\basebox.launch.conf"
@@ -88,7 +88,10 @@ if not exist "%BASEBOX_EXEC%" (
 )
 
 >> "%LOG_FILE%" echo launch: request submitted
-start "" /D "%ENSEMBLE_DIR%" "%BASEBOX_EXEC%" -noconsole -noprimaryconf -nolocalconf -conf "%BASE_CONFIG_FILE%" -conf "%LAUNCH_CONFIG_FILE%" %*
+set GEOS_SYSTEM_ROOT=%ENSEMBLE_DIR%
+set GEOS_VIDEO=soft
+start "" /D "%ENSEMBLE_DIR%" "%BASEBOX_EXEC%" ui.dll WORLD\WRITE.GEO
+
 if errorlevel 1 (
     >> "%LOG_FILE%" echo error: failed to start basebox
     echo Error: Could not start Basebox.
