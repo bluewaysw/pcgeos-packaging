@@ -90,7 +90,7 @@ if not exist "%BASEBOX_EXEC%" (
 >> "%LOG_FILE%" echo launch: request submitted
 set GEOS_SYSTEM_ROOT=%ENSEMBLE_DIR%
 set GEOS_VIDEO=soft
-start "" /D "%ENSEMBLE_DIR%" "%BASEBOX_EXEC%" ui.dll WORLD\WRITE.GEO
+start "" /D "%ENSEMBLE_DIR%" "%BASEBOX_EXEC%" ui.dll SYSTEM\SYSAPPL\MANAGER.GEO SYSTEM\SYSAPPL\FIRSTRUN.GEO
 
 if errorlevel 1 (
     >> "%LOG_FILE%" echo error: failed to start basebox
