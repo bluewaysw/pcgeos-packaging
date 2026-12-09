@@ -157,7 +157,11 @@ launch_basebox_background() {
 }
 
 start_basebox_detached() {
-    set -- -noprimaryconf -nolocalconf -conf "$BASE_CONFIG_FILE" -conf "$LAUNCH_CONFIG_FILE" "$@"
+    GEOS_SYSTEM_ROOT="$ENSEMBLE_DIR"
+    GEOS_VIDEO="soft"
+    export GEOS_SYSTEM_ROOT GEOS_VIDEO
+
+    set -- ui.dll 'SYSTEM\SYSAPPL\MANAGER.GEO' 'SYSTEM\SYSAPPL\FIRSTRUN.GEO'
 
     if command -v systemd-run >/dev/null 2>&1; then
         BASEBOX_SYSTEMD_UNIT="ensemble-basebox-$$-$(date +%s)"
@@ -170,6 +174,8 @@ start_basebox_detached() {
             --setenv=WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
             --setenv=XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
             --setenv=XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-}" \
+            --setenv=GEOS_SYSTEM_ROOT="$GEOS_SYSTEM_ROOT" \
+            --setenv=GEOS_VIDEO="$GEOS_VIDEO" \
             -- "$BASEBOX_EXEC" "$@"; then
             log_line "launch: systemd-run unit=$BASEBOX_SYSTEMD_UNIT"
             return 0
@@ -198,13 +204,13 @@ resolve_basebox_binary() {
 
     case "$OS_NAME:$ARCH_NAME" in
         Darwin:*)
-            BASEBOX_BIN_REL="binmac/basebox"
+            BASEBOX_BIN_REL="binmac/geosrun"
             ;;
         Linux:x86_64|Linux:amd64)
-            BASEBOX_BIN_REL="binl64/basebox"
+            BASEBOX_BIN_REL="binl64/geosrun"
             ;;
         Linux:aarch64|Linux:arm64)
-            BASEBOX_BIN_REL="binrpi64/basebox"
+            BASEBOX_BIN_REL="binrpi64/geosrun"
             ;;
         Linux:*)
             printf 'Error: Unsupported Linux architecture: %s\n' "$ARCH_NAME" >&2
