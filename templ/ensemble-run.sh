@@ -176,6 +176,7 @@ start_basebox_detached() {
             --setenv=XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-}" \
             --setenv=GEOS_SYSTEM_ROOT="$GEOS_SYSTEM_ROOT" \
             --setenv=GEOS_VIDEO="$GEOS_VIDEO" \
+            --setenv=GEOS_HOST="${GEOS_HOST:-}" \
             -- "$BASEBOX_EXEC" "$@"; then
             log_line "launch: systemd-run unit=$BASEBOX_SYSTEMD_UNIT"
             return 0

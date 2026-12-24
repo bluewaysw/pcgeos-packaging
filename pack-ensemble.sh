@@ -50,6 +50,8 @@ UPDATE_MARKER_FILE_NAME="update.txt"
 LINUX_DEPS_HELPER_FILE_NAME="ensemble-linux-deps.sh"
 LINUX_LAUNCHER_FILE_NAME="ensemble.sh"
 WINDOWS_LAUNCHER_FILE_NAME="ensemble.cmd"
+LINUX_DESKTOP_LAUNCHER_FILE_NAME="desktop.sh"
+WINDOWS_DESKTOP_LAUNCHER_FILE_NAME="desktop.cmd"
 LINUX_RUN_LAUNCHER_FILE_NAME="ensemble-run.sh"
 WINDOWS_RUN_LAUNCHER_FILE_NAME="ensemble-run.cmd"
 
@@ -64,6 +66,8 @@ OPTIONAL_VARIANTS=(
 TOP_LEVEL_LAUNCHERS=(
     "$LINUX_LAUNCHER_FILE_NAME"
     "$WINDOWS_LAUNCHER_FILE_NAME"
+    "$LINUX_DESKTOP_LAUNCHER_FILE_NAME"
+    "$WINDOWS_DESKTOP_LAUNCHER_FILE_NAME"
 )
 
 TOP_LEVEL_RUN_LAUNCHERS=(
@@ -160,7 +164,7 @@ resolve_template_dir() {
     )
 
     for candidate in "${candidates[@]}"; do
-        if [[ -f "$candidate/$BASEBOX_CONFIG_FILE_NAME" && -f "$candidate/$BASEBOX_LAUNCH_TEMPLATE_FILE_NAME" && -f "$candidate/$LINUX_LAUNCHER_FILE_NAME" && -f "$candidate/$WINDOWS_LAUNCHER_FILE_NAME" && -f "$candidate/$LINUX_RUN_LAUNCHER_FILE_NAME" && -f "$candidate/$WINDOWS_RUN_LAUNCHER_FILE_NAME" && -f "$candidate/$LINUX_DEPS_HELPER_FILE_NAME" && -f "$candidate/$UPDATE_MARKER_FILE_NAME" ]]; then
+        if [[ -f "$candidate/$BASEBOX_CONFIG_FILE_NAME" && -f "$candidate/$BASEBOX_LAUNCH_TEMPLATE_FILE_NAME" && -f "$candidate/$LINUX_LAUNCHER_FILE_NAME" && -f "$candidate/$WINDOWS_LAUNCHER_FILE_NAME" && -f "$candidate/$LINUX_DESKTOP_LAUNCHER_FILE_NAME" && -f "$candidate/$WINDOWS_DESKTOP_LAUNCHER_FILE_NAME" && -f "$candidate/$LINUX_RUN_LAUNCHER_FILE_NAME" && -f "$candidate/$WINDOWS_RUN_LAUNCHER_FILE_NAME" && -f "$candidate/$LINUX_DEPS_HELPER_FILE_NAME" && -f "$candidate/$UPDATE_MARKER_FILE_NAME" ]]; then
             TEMPLATE_DIR_RESOLVED="$candidate"
             return
         fi
@@ -461,6 +465,7 @@ install_launchers() {
     done
 
     chmod +x "$STAGED_ENSEMBLE_DIR/$LINUX_LAUNCHER_FILE_NAME"
+    chmod +x "$STAGED_ENSEMBLE_DIR/$LINUX_DESKTOP_LAUNCHER_FILE_NAME"
     chmod +x "$STAGED_BASEBOX_ROOT_DIR/$LINUX_RUN_LAUNCHER_FILE_NAME.update"
 }
 
