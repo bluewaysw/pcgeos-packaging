@@ -227,6 +227,148 @@ resolve_basebox_binary() {
     BASEBOX_EXEC="${ENSEMBLE_DIR}/BASEBOX/${BASEBOX_BUILD}/${BASEBOX_BIN_REL}"
 }
 
+# The GEOS setup.  NCORE has no DOS that could run SETUP.BAT, so this does what
+# GSETUP (FREEGEOS/<version>/GSETUP.BAT and GSETUP.EXE) does by default:
+#   - no GEOS.INI/GEOSEC.INI: "install" (the user's folders and files,
+#     GINST.BAT), then "activate"
+#   - update.txt, or no GFS.INI: "activate" only (GACT.BAT, GFS.INI)
+#   - else nothing
+# All of it runs in the Ensemble folder, with relative names.
+setup_fail() {
+    log_line "setup: error: $1"
+    printf 'Error: GEOS setup: %s\n' "$1" >&2
+    exit 1
+}
+
+setup_say() {
+    log_line "setup: $1"
+    printf '%s\n' "$1"
+}
+
+# The name on disk of $2 in the directory $1, whatever its case; $2 if missing.
+setup_name() {
+    SETUP_FOUND="$(ls -A "$1" 2>/dev/null | grep -i -x -F -e "$2" | head -n 1 || true)"
+    printf '%s\n' "${SETUP_FOUND:-$2}"
+}
+
+setup_has_file() {
+    [ -f "./$(setup_name . "$1")" ]
+}
+
+# Move setup.tmp over the file $1: it is there complete or not at all.
+setup_replace() {
+    mv -f ./setup.tmp "./$(setup_name . "$1")" || setup_fail "cannot write $1"
+}
+
+setup_copy_file() {
+    cp "$1" ./setup.tmp && chmod u+w ./setup.tmp || setup_fail "cannot copy $1"
+    setup_replace "${1##*/}"
+}
+
+# GINST.BAT: the user's folders and files.  GEOS.INI comes last, as the sign
+# that all is there.
+setup_install() {
+    SETUP_FROM="$SETUP_DIST_DIR/SETUP/INSTALL"
+    [ -f "$SETUP_FROM/GEOS.INI" ] || [ -f "$SETUP_FROM/GEOSEC.INI" ] ||
+        setup_fail "no GEOS.INI in $SETUP_FROM"
+
+    setup_say "Installing GEOS $SETUP_VERSION ..."
+    for SETUP_ITEM in "$SETUP_FROM"/*; do
+        case "${SETUP_ITEM##*/}" in
+            GEOS.INI|GEOSEC.INI) ;;
+            *) cp -R "$SETUP_ITEM" . || setup_fail "cannot copy $SETUP_ITEM" ;;
+        esac
+    done
+    for SETUP_ITEM in "$SETUP_FROM/GEOS.INI" "$SETUP_FROM/GEOSEC.INI"; do
+        [ ! -f "$SETUP_ITEM" ] || setup_copy_file "$SETUP_ITEM"
+    done
+}
+
+# GSETUP.EXE /WRITEGFS: GFS.INI names the image and the INI file of the version.
+setup_write_gfs_ini() {
+    # NET.INI, or NETEC.INI in an error checking version
+    SETUP_NET_INI="$(tr -d '\r' < "$SETUP_DIST_DIR/GACT.BAT" |
+        sed -n 's/.*\/WRITEGFS  *\([A-Za-z.]*\).*/\1/p' | head -n 1)"
+    SETUP_FROM="$SETUP_DIST_DIR/BOOT"
+
+    [ -n "$SETUP_NET_INI" ] || setup_fail "no /WRITEGFS in $SETUP_DIST_DIR/GACT.BAT"
+    [ -f "$SETUP_FROM/GFS.IMG" ] || setup_fail "missing $SETUP_FROM/GFS.IMG"
+    [ -f "$SETUP_FROM/$SETUP_NET_INI" ] || setup_fail "missing $SETUP_FROM/$SETUP_NET_INI"
+
+    # Read-only as a hint to the user, as GSETUP has it.
+    chmod a-w "$SETUP_FROM/$SETUP_NET_INI" 2>/dev/null ||
+        log_line "setup: warning: cannot set $SETUP_NET_INI read-only"
+
+    SETUP_BOOT="FREEGEOS\\$SETUP_VERSION\\BOOT"
+    printf '%s\r\n' \
+        '; Do not change this file by hand.' \
+        '; An update will overwrite changes.' \
+        '' \
+        '[system]' \
+        'fs = MEGAFILE.GEO' \
+        '' \
+        '[paths]' \
+        "top = $SETUP_BOOT GFS:\\FG" \
+        "ini = $SETUP_BOOT\\$SETUP_NET_INI" \
+        '' \
+        '[gfs]' \
+        "file = $SETUP_BOOT\\GFS.IMG" \
+        'drive = GFS' \
+        "bootstrapPath = $SETUP_BOOT" \
+        'cacheFile = none' > ./setup.tmp || setup_fail "cannot write GFS.INI"
+    chmod a-w ./setup.tmp 2>/dev/null ||
+        log_line "setup: warning: cannot set GFS.INI read-only"
+    setup_replace GFS.INI
+}
+
+# GACT.BAT: the files of the version in the main folder, then GFS.INI.
+setup_activate() {
+    setup_say "Activating GEOS $SETUP_VERSION ..."
+    for SETUP_ITEM in "$SETUP_DIST_DIR/SETUP/ACTIVATE"/*; do
+        [ ! -f "$SETUP_ITEM" ] || setup_copy_file "$SETUP_ITEM"
+    done
+    setup_write_gfs_ini
+}
+
+run_geos_setup() {
+    SETUP_BAT="$(setup_name . SETUP.BAT)"
+    SETUP_VERSION=""
+    if [ -f "$SETUP_BAT" ]; then
+        # "call freegeos\bld1743\gsetup": the version to use
+        SETUP_VERSION="$(tr -d '\r' < "$SETUP_BAT" | tr 'a-z' 'A-Z' |
+            sed -n 's/^ *CALL  *FREEGEOS\\\([^\\ ]*\)\\GSETUP.*/\1/p' | head -n 1)"
+    fi
+    if [ -z "$SETUP_VERSION" ]; then
+        log_line "setup: skipped, no version in $SETUP_BAT"
+        return 0
+    fi
+
+    if ! setup_has_file GEOS.INI && ! setup_has_file GEOSEC.INI; then
+        SETUP_MODE="install"
+    elif [ -f ./update.txt ]; then
+        SETUP_MODE="update"
+    elif ! setup_has_file GFS.INI; then
+        SETUP_MODE="activate"
+    else
+        log_line "setup: nothing to do"
+        return 0
+    fi
+
+    SETUP_DIST_DIR="$(setup_name . FREEGEOS)"
+    SETUP_VERSION="$(setup_name "$SETUP_DIST_DIR" "$SETUP_VERSION")"
+    SETUP_DIST_DIR="$SETUP_DIST_DIR/$SETUP_VERSION"
+    log_line "setup: $SETUP_MODE, version $SETUP_VERSION"
+    [ -f "$SETUP_DIST_DIR/GACT.BAT" ] || setup_fail "missing $SETUP_DIST_DIR/GACT.BAT"
+    [ -d "$SETUP_DIST_DIR/SETUP/ACTIVATE" ] || setup_fail "missing $SETUP_DIST_DIR/SETUP/ACTIVATE"
+
+    if [ "$SETUP_MODE" = "install" ]; then
+        setup_install
+    fi
+    setup_activate
+    rm -f ./update.txt || setup_fail "cannot delete update.txt"
+    setup_say "GEOS setup complete."
+}
+
 main() {
     resolve_basebox_binary
     cd "$ENSEMBLE_DIR"
@@ -250,6 +392,8 @@ main() {
     fi
 
     run_linux_runtime_deps_check
+
+    run_geos_setup
 
     start_basebox_detached "$@"
     log_line "launch: request submitted"

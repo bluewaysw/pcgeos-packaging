@@ -430,6 +430,14 @@ escape_sed_replacement() {
     printf '%s' "$1" | sed 's/[\\|&]/\\&/g'
 }
 
+# cmd.exe can miss labels in a batch file with LF line ends.
+write_launcher() {
+    case "$1" in
+        *.cmd|*.cmd.update) awk '{ sub(/\r$/, ""); printf "%s\r\n", $0 }' > "$1" ;;
+        *) cat > "$1" ;;
+    esac
+}
+
 install_launchers() {
     progress 'install_launchers'
     local launcher
@@ -441,14 +449,15 @@ install_launchers() {
     escaped_windows_basebox_exe="$(escape_sed_replacement "$WINDOWS_BASEBOX_EXE_FILE_NAME")"
 
     for launcher in "${TOP_LEVEL_LAUNCHERS[@]}"; do
-        cp "$TEMPLATE_DIR_RESOLVED/$launcher" "$STAGED_ENSEMBLE_DIR/$launcher"
+        write_launcher "$STAGED_ENSEMBLE_DIR/$launcher" < "$TEMPLATE_DIR_RESOLVED/$launcher"
     done
 
     for run_launcher in "${TOP_LEVEL_RUN_LAUNCHERS[@]}"; do
         sed \
             -e "s|$BASEBOX_BUILD_PLACEHOLDER|$escaped_basebox_build|g" \
             -e "s|$WINDOWS_BASEBOX_EXE_PLACEHOLDER|$escaped_windows_basebox_exe|g" \
-            "$TEMPLATE_DIR_RESOLVED/$run_launcher" > "$STAGED_BASEBOX_ROOT_DIR/$run_launcher.update"
+            "$TEMPLATE_DIR_RESOLVED/$run_launcher" \
+            | write_launcher "$STAGED_BASEBOX_ROOT_DIR/$run_launcher.update"
     done
 
     chmod +x "$STAGED_ENSEMBLE_DIR/$LINUX_LAUNCHER_FILE_NAME"
