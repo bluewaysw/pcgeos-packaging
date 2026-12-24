@@ -161,7 +161,12 @@ start_basebox_detached() {
     GEOS_VIDEO="soft"
     export GEOS_SYSTEM_ROOT GEOS_VIDEO
 
-    set -- ui.dll 'SYSTEM\SYSAPPL\MANAGER.GEO' 'SYSTEM\SYSAPPL\FIRSTRUN.GEO'
+    if [ "${ENSEMBLE_DESKTOP:-}" = "1" ]; then
+        # desktop.sh: no program, GEOS takes its default launcher and last state
+        set -- ui.dll
+    else
+        set -- ui.dll 'SYSTEM\SYSAPPL\MANAGER.GEO' 'SYSTEM\SYSAPPL\FIRSTRUN.GEO'
+    fi
 
     if command -v systemd-run >/dev/null 2>&1; then
         BASEBOX_SYSTEMD_UNIT="ensemble-basebox-$$-$(date +%s)"

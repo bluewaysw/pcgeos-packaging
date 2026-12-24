@@ -93,7 +93,10 @@ if errorlevel 1 exit /b 1
 >> "%LOG_FILE%" echo launch: request submitted
 set GEOS_SYSTEM_ROOT=%ENSEMBLE_DIR%
 set GEOS_VIDEO=soft
-start "" /D "%ENSEMBLE_DIR%" "%BASEBOX_EXEC%" ui.dll SYSTEM\SYSAPPL\MANAGER.GEO SYSTEM\SYSAPPL\FIRSTRUN.GEO
+set "GEOS_ARGS=ui.dll SYSTEM\SYSAPPL\MANAGER.GEO SYSTEM\SYSAPPL\FIRSTRUN.GEO"
+rem desktop.cmd: no program, GEOS takes its default launcher and last state
+if "%ENSEMBLE_DESKTOP%"=="1" set "GEOS_ARGS=ui.dll"
+start "" /D "%ENSEMBLE_DIR%" "%BASEBOX_EXEC%" %GEOS_ARGS%
 
 if errorlevel 1 (
     >> "%LOG_FILE%" echo error: failed to start basebox
