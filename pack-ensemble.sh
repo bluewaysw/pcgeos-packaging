@@ -38,6 +38,7 @@ GEOS_ARCHIVE_ENSEMBLE_DIR_NAMES=(
     ENSEMBLE
 )
 
+# Required in the archive. Others (binnt, binmac) are packed if present.
 BASEBOX_RUNTIME_DIRS=(
     binl64
     binrpi64

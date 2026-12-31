@@ -7,6 +7,7 @@ set "ARCH=%PROCESSOR_ARCHITECTURE%"
 if defined PROCESSOR_ARCHITEW6432 set "ARCH=%PROCESSOR_ARCHITEW6432%"
 
 set "BASEBOX_BIN_DIR=binnt64"
+if /I "%ARCH%"=="x86" set "BASEBOX_BIN_DIR=binnt"
 if /I "%ARCH%"=="AMD64" set "BASEBOX_BIN_DIR=binnt64"
 if /I "%ARCH%"=="IA64" set "BASEBOX_BIN_DIR=binnt64"
 if /I "%ARCH%"=="ARM64" set "BASEBOX_BIN_DIR=binnt64"
