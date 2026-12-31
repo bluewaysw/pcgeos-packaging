@@ -215,6 +215,9 @@ resolve_basebox_binary() {
         Linux:x86_64|Linux:amd64)
             BASEBOX_BIN_REL="binl64/geosrun"
             ;;
+        Linux:i[3-6]86)
+            BASEBOX_BIN_REL="binl/geosrun"
+            ;;
         Linux:aarch64|Linux:arm64)
             BASEBOX_BIN_REL="binrpi64/geosrun"
             ;;
