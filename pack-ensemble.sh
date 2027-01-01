@@ -385,7 +385,7 @@ add_basebox_version() {
     [[ "$DETECTED_BASEBOX_BUILD_NAME" =~  ^(BLD|BLX)?([0-9]+((BETA|RC)[0-9]+)?)$ ]] \
         || die "Invalid Basebox build folder: $DETECTED_BASEBOX_BUILD_NAME"
 
-    printf 'Basebox Build %s\r\n' "${BASH_REMATCH[1]}" >> "${version_files[0]}"
+    printf 'Basebox Build %s\r\n' "${BASH_REMATCH[2]}" >> "${version_files[0]}"
 }
 
 stage_basebox_configs() {
