@@ -38,12 +38,22 @@ GEOS_ARCHIVE_ENSEMBLE_DIR_NAMES=(
     ENSEMBLE
 )
 
-# Required in the archive. Others (binnt, binmac) are packed if present.
+# Required in the archive.
 BASEBOX_RUNTIME_DIRS=(
     binl64
     binrpi64
     binnt64
 )
+
+# Packed if present: 32-bit x86 Linux, 32-bit Windows, macOS.
+BASEBOX_OPTIONAL_RUNTIME_DIRS=(
+    binl
+    binnt
+    binmac
+)
+
+# The program in the runtime directories of Linux and macOS.
+UNIX_BASEBOX_EXE_FILE_NAME="geosrun"
 
 BASEBOX_CONFIG_FILE_NAME="basebox.conf"
 BASEBOX_LAUNCH_TEMPLATE_FILE_NAME="basebox.launch.templ.conf"
@@ -319,6 +329,20 @@ detect_basebox_build_dir() {
     candidate_name="${matches[0]##*/}"
     [[ -n "$candidate_name" ]] || die 'Could not resolve Basebox build folder name.'
     DETECTED_BASEBOX_BUILD_NAME="$candidate_name"
+    report_optional_runtime_dirs "${matches[0]}"
+}
+
+report_optional_runtime_dirs() {
+    local build_dir="$1"
+    local rel
+
+    for rel in "${BASEBOX_OPTIONAL_RUNTIME_DIRS[@]}"; do
+        if [[ -d "$build_dir/$rel" ]]; then
+            progress "optional platform: $rel"
+        else
+            progress "optional platform: $rel is not in the Basebox archive, packing without it"
+        fi
+    done
 }
 
 extract_basebox_archive() {
@@ -373,7 +397,11 @@ stage_basebox_tree() {
     [[ "${#items[@]}" -gt 0 ]] || die 'Basebox archive has no files to stage.'
 
     cp -a "${items[@]}" "$STAGED_ENSEMBLE_DIR/"
+
+    # The launchers need the executable bit; build artifacts can lose it.
+    items=("$STAGED_BASEBOX_ROOT_DIR/$DETECTED_BASEBOX_BUILD_NAME"/bin*/"$UNIX_BASEBOX_EXE_FILE_NAME")
     shopt -u nullglob
+    [[ "${#items[@]}" -eq 0 ]] || chmod +x "${items[@]}"
 }
 
 add_basebox_version() {
