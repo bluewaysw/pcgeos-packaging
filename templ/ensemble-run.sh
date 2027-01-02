@@ -204,6 +204,147 @@ start_basebox_detached() {
     return 0
 }
 
+# The console without a window environment: GEOS needs X there.  xinit starts an
+# X server with GEOS as its only client, in the single window of desktop.sh over
+# the whole screen, and ends the server when GEOS exits.
+needs_console_x() {
+    [ "$(uname -s)" = "Linux" ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]
+}
+
+print_x_install_hint() {
+    X_PACKAGE_MANAGER="unknown"
+    if command -v detect_package_manager >/dev/null 2>&1; then
+        X_PACKAGE_MANAGER="$(detect_package_manager)"
+    fi
+
+    case "$X_PACKAGE_MANAGER" in
+        apt)
+            printf '  sudo apt install xserver-xorg xinit xauth x11-xserver-utils\n'
+            ;;
+        dnf)
+            printf '  sudo dnf install xorg-x11-server-Xorg xorg-x11-drv-libinput xorg-x11-xinit xorg-x11-xauth xrandr\n'
+            ;;
+        pacman)
+            printf '  sudo pacman -S xorg-server xorg-xinit xorg-xauth xorg-xrandr\n'
+            ;;
+        zypper)
+            printf '  sudo zypper install xorg-x11-server xf86-input-libinput xinit xauth xrandr\n'
+            ;;
+        *)
+            printf '  Install the X.Org server, xinit, xauth and xrandr with the package manager of your system.\n'
+            ;;
+    esac
+}
+
+check_console_x() {
+    X_SERVER="$(command -v X 2>/dev/null || command -v Xorg 2>/dev/null || true)"
+    if [ -n "$X_SERVER" ] && command -v xinit >/dev/null 2>&1; then
+        return 0
+    fi
+
+    log_line "x11: error: no window environment, and xinit or the X server is not installed"
+    {
+        printf 'Error: Ensemble needs a window environment, and none is running here.\n'
+        printf 'It can start on the console by itself if the X server and xinit are installed:\n\n'
+        print_x_install_hint
+        printf '\nThen start Ensemble again.\n'
+    } >&2
+    exit 1
+}
+
+start_on_console_x() {
+    X_DISPLAY="0"
+    while [ -e "/tmp/.X${X_DISPLAY}-lock" ] || [ -e "/tmp/.X11-unix/X${X_DISPLAY}" ]; do
+        X_DISPLAY=$((X_DISPLAY + 1))
+    done
+
+    set -- "$X_SERVER" ":$X_DISPLAY" -nolisten tcp
+
+    # the console of the user: another one would not belong to the login
+    X_TTY="$(tty 2>/dev/null || true)"
+    case "$X_TTY" in
+        /dev/tty[0-9]*) set -- "$@" "vt${X_TTY#/dev/tty}" -keeptty ;;
+    esac
+
+    # only programs of this user may use the display
+    X_AUTH_FILE=""
+    if command -v xauth >/dev/null 2>&1 && command -v mcookie >/dev/null 2>&1 &&
+        X_AUTH_FILE="$(mktemp 2>/dev/null)"; then
+        if XAUTHORITY="$X_AUTH_FILE" xauth -q add ":$X_DISPLAY" . "$(mcookie)" >> "$LOG_FILE" 2>&1; then
+            XAUTHORITY="$X_AUTH_FILE"
+            export XAUTHORITY
+            set -- "$@" -auth "$X_AUTH_FILE"
+        else
+            log_line "x11: warning: no access control, xauth failed"
+        fi
+    fi
+
+    ENSEMBLE_X_CLIENT="1"
+    export ENSEMBLE_X_CLIENT
+    log_line "launch: xinit $*"
+    X_STATUS="0"
+    xinit "$SCRIPT_DIR/ensemble-run.sh" -- "$@" >> "$LOG_FILE" 2>&1 || X_STATUS="$?"
+    [ -z "$X_AUTH_FILE" ] || rm -f "$X_AUTH_FILE"
+
+    log_line "launcher: xinit ended with status $X_STATUS"
+    if [ "$X_STATUS" -ne 0 ]; then
+        printf 'Error: The X server for Ensemble failed (status %s). See %s\n' "$X_STATUS" "$LOG_FILE" >&2
+        exit 1
+    fi
+    if ! grep -q '^x11: GEOS ended with status 0$' "$LOG_FILE"; then
+        printf 'Error: Ensemble ended unexpectedly. See %s\n' "$LOG_FILE" >&2
+        exit 1
+    fi
+}
+
+# Prints the size of the X screen, <width>x<height>; nothing if unknown.
+console_x_size() {
+    X_SIZE=""
+    if command -v xrandr >/dev/null 2>&1; then
+        X_SIZE="$(xrandr --current 2>/dev/null |
+            sed -n 's/^Screen .* current \([0-9]*\) x \([0-9]*\),.*/\1x\2/p' | head -n 1)"
+    fi
+    if [ -z "$X_SIZE" ] && command -v xdpyinfo >/dev/null 2>&1; then
+        X_SIZE="$(xdpyinfo 2>/dev/null |
+            sed -n 's/^ *dimensions: *\([0-9]*x[0-9]*\) pixels.*/\1/p' | head -n 1)"
+    fi
+    if [ -z "$X_SIZE" ] && [ -r /sys/class/graphics/fb0/virtual_size ]; then
+        X_SIZE="$(tr ',' 'x' < /sys/class/graphics/fb0/virtual_size)"
+    fi
+    printf '%s\n' "$X_SIZE"
+}
+
+# The client of xinit: X ends with it, so it waits for GEOS (which stays the same
+# process when it restarts itself).  xinit does not tell how its client ended, the
+# log does.
+run_x_client() {
+    unset ENSEMBLE_X_CLIENT
+    GEOS_SYSTEM_ROOT="$ENSEMBLE_DIR"
+    GEOS_VIDEO="soft"
+    GEOS_HOST="single"
+    # GEOS_SCREEN counts GEOS pixels, GEOS_SCALE screen pixels for each
+    GEOS_SCALE="${GEOS_SCALE:-1}"
+    export GEOS_SYSTEM_ROOT GEOS_VIDEO GEOS_HOST GEOS_SCALE
+
+    # No window manager could maximize the window: it starts in the full size.
+    if [ -z "${GEOS_SCREEN:-}" ]; then
+        GEOS_SCREEN="$(console_x_size | awk -F x -v scale="$GEOS_SCALE" \
+            '$1 > 0 && $2 > 0 { if (scale < 1) scale = 1; printf "%dx%d\n", $1 / scale, $2 / scale }')"
+        if [ -n "$GEOS_SCREEN" ]; then
+            export GEOS_SCREEN
+        else
+            unset GEOS_SCREEN
+            log_line "x11: warning: unknown screen size (no xrandr), not full screen"
+        fi
+    fi
+
+    log_line "launch: $BASEBOX_EXEC on display ${DISPLAY:-}, screen ${GEOS_SCREEN:-default}"
+    GEOS_STATUS="0"
+    "$BASEBOX_EXEC" ui.dll || GEOS_STATUS="$?"
+    log_line "x11: GEOS ended with status $GEOS_STATUS"
+    exit "$GEOS_STATUS"
+}
+
 resolve_basebox_binary() {
     OS_NAME="$(uname -s)"
     ARCH_NAME="$(uname -m)"
@@ -401,6 +542,10 @@ main() {
     resolve_basebox_binary
     cd "$ENSEMBLE_DIR"
 
+    if [ "${ENSEMBLE_X_CLIENT:-}" = "1" ]; then
+        run_x_client
+    fi
+
     write_start_log "$@"
     log_line "basebox: $BASEBOX_EXEC"
     load_linux_deps_helper
@@ -420,6 +565,13 @@ main() {
     fi
 
     run_linux_runtime_deps_check
+
+    if needs_console_x; then
+        check_console_x
+        run_geos_setup
+        start_on_console_x
+        exit 0
+    fi
 
     run_geos_setup
 
