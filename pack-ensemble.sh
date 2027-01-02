@@ -45,9 +45,11 @@ BASEBOX_RUNTIME_DIRS=(
     binnt64
 )
 
-# Packed if present: 32-bit x86 Linux, 32-bit Windows, macOS.
+# Packed if present: 32-bit x86 Linux, Raspberry Pi with a 32-bit system,
+# 32-bit Windows, macOS.
 BASEBOX_OPTIONAL_RUNTIME_DIRS=(
     binl
+    binrpi32
     binnt
     binmac
 )

@@ -208,11 +208,17 @@ resolve_basebox_binary() {
     OS_NAME="$(uname -s)"
     ARCH_NAME="$(uname -m)"
 
-    # A 32-bit system can run with a 64-bit kernel, which reports x86_64.
+    # A 32-bit system can run with a 64-bit kernel, which reports x86_64 or
+    # aarch64 (Raspberry Pi OS 32 bit on a Pi 4).
     case "$OS_NAME:$ARCH_NAME" in
         Linux:x86_64|Linux:amd64)
             if [ "$(getconf LONG_BIT 2>/dev/null || true)" = "32" ]; then
                 ARCH_NAME="i686"
+            fi
+            ;;
+        Linux:aarch64|Linux:arm64)
+            if [ "$(getconf LONG_BIT 2>/dev/null || true)" = "32" ]; then
+                ARCH_NAME="armv8l"
             fi
             ;;
     esac
@@ -229,6 +235,10 @@ resolve_basebox_binary() {
             ;;
         Linux:aarch64|Linux:arm64)
             BASEBOX_BIN_REL="binrpi64/geosrun"
+            ;;
+        Linux:armv[678]*)
+            # one build for ARMv6, from the Raspberry Pi 1 on
+            BASEBOX_BIN_REL="binrpi32/geosrun"
             ;;
         Linux:*)
             printf 'Error: Unsupported Linux architecture: %s\n' "$ARCH_NAME" >&2
