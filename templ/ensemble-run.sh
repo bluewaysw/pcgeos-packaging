@@ -238,7 +238,7 @@ resolve_basebox_binary() {
             ;;
         Linux:armv[678]*)
             # one build for ARMv6, from the Raspberry Pi 1 on
-            BASEBOX_BIN_REL="binrpi32/geosrun"
+            BASEBOX_BIN_REL="binrpi/geosrun"
             ;;
         Linux:*)
             printf 'Error: Unsupported Linux architecture: %s\n' "$ARCH_NAME" >&2

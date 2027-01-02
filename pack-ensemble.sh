@@ -49,7 +49,7 @@ BASEBOX_RUNTIME_DIRS=(
 # 32-bit Windows, macOS.
 BASEBOX_OPTIONAL_RUNTIME_DIRS=(
     binl
-    binrpi32
+    binrpi
     binnt
     binmac
 )
